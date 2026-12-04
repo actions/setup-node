@@ -1867,7 +1867,36 @@ describe('setup-node', () => {
         expect.anything()
       );
       expect(dlSpy).not.toHaveBeenCalled();
-      expect(setFailedSpy).toHaveBeenCalledWith('mirror unavailable');
+      expect(setFailedSpy).toHaveBeenCalledWith(
+        `'force-mirror' could not fetch ${mirror}/dist/index.json: mirror unavailable`
+      );
+    });
+
+    describe.each([
+      ['missing (HTTP 404)', {statusCode: 404, result: null}],
+      ['empty', {statusCode: 200, result: []}]
+    ])('when the mirror index is %s', (_, response) => {
+      it.each([
+        ['12.16.2', 'false'],
+        ['lts/erbium', 'false'],
+        ['12', 'true']
+      ])(
+        'fails with the index URL for node-version %s, check-latest: %s',
+        async (versionSpec, checkLatest) => {
+          inputs['node-version'] = versionSpec;
+          inputs['check-latest'] = checkLatest;
+          mockDownload('12.16.2');
+          getJsonSpy.mockImplementation(async () => response);
+
+          await main.run();
+
+          expect(getManifestSpy).not.toHaveBeenCalled();
+          expect(dlSpy).not.toHaveBeenCalled();
+          expect(setFailedSpy).toHaveBeenCalledWith(
+            `'force-mirror' requires ${mirror}/dist/index.json, but it was not found or contains no Node.js versions.`
+          );
+        }
+      );
     });
 
     it('fails when the version is not available on the mirror', async () => {
@@ -1931,7 +1960,7 @@ describe('setup-node', () => {
         expect(dlSpy).toHaveBeenCalledWith(
           'https://github.com/actions/node-versions/releases/download/12.16.2-20200507.95/node-12.16.2-linux-x64.tar.gz',
           undefined,
-          'fake-mirror-token'
+          'token faketoken'
         );
         expect(warningSpy).not.toHaveBeenCalledWith(
           expect.stringContaining('force-mirror')

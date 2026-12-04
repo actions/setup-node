@@ -603,4 +603,6 @@ To always download from the mirror and never download Node.js binaries from GitH
 
 > **Note**: If `force-mirror` is `true` but `mirror` is not set, Node.js is downloaded directly from `https://nodejs.org`.
 
+> **Note**: With `force-mirror`, the mirror must serve `<mirror>/dist/index.json`. If that file is missing, empty, or can't be fetched, the step fails with an error that names the URL. This also applies when `check-latest` is `true`. The action does not fall back to GitHub.
+
 > **Note**: `force-mirror` only controls where Node.js is downloaded from. If a matching version is already in the runner's tool cache, the action still uses it. On GitHub-hosted runners, the preinstalled Node.js versions in the tool cache come from [actions/node-versions](https://github.com/actions/node-versions). If you need every binary to come from your mirror, use a runner whose tool cache has no preinstalled Node.js, or request a version that isn't preinstalled.

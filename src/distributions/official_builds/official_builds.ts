@@ -169,7 +169,7 @@ export default class OfficialBuilds extends BaseDistribution {
 
     if (this.isLtsAlias(this.nodeInfo.versionSpec)) {
       core.info('Attempt to resolve LTS alias from mirror...');
-      nodeJsVersions = await this.getNodeJsVersions();
+      nodeJsVersions = await this.getMirrorNodeJsVersions();
       this.nodeInfo.versionSpec = this.resolveLtsAlias(
         this.nodeInfo.versionSpec,
         nodeJsVersions
@@ -181,7 +181,7 @@ export default class OfficialBuilds extends BaseDistribution {
       this.nodeInfo.checkLatest
     ) {
       core.info('Attempt to resolve the latest version from mirror...');
-      nodeJsVersions ??= await this.getNodeJsVersions();
+      nodeJsVersions ??= await this.getMirrorNodeJsVersions();
       this.nodeInfo.versionSpec = (
         await this.findVersionInDist(nodeJsVersions)
       ).replace(/^v/, '');
@@ -199,9 +199,33 @@ export default class OfficialBuilds extends BaseDistribution {
     core.info(
       `Attempting to download ${this.nodeInfo.versionSpec} from ${distUrl}...`
     );
-    const installedDir = await this.downloadDirectlyFromNode(nodeJsVersions);
+    const installedDir = await this.downloadDirectlyFromNode(
+      nodeJsVersions ?? (await this.getMirrorNodeJsVersions())
+    );
     this.addToolPath(installedDir);
     await this.verifyNodeVersion(installedDir);
+  }
+
+  // getNodeJsVersions() returns [] when index.json is missing (HTTP 404) or
+  // empty, which would surface later as a misleading "Unable to find Node
+  // version" error. In force-mirror mode the mirror is the only source, so
+  // fail with an error that points at the index URL instead.
+  private async getMirrorNodeJsVersions(): Promise<INodeVersion[]> {
+    const indexUrl = `${this.getDistributionUrl(this.nodeInfo.mirror)}/index.json`;
+
+    const nodeJsVersions = await this.getNodeJsVersions().catch(err => {
+      throw new Error(
+        `'force-mirror' could not fetch ${indexUrl}: ${(err as Error).message}`
+      );
+    });
+
+    if (!Array.isArray(nodeJsVersions) || nodeJsVersions.length === 0) {
+      throw new Error(
+        `'force-mirror' requires ${indexUrl}, but it was not found or contains no Node.js versions.`
+      );
+    }
+
+    return nodeJsVersions;
   }
 
   protected addToolPath(toolPath: string) {
