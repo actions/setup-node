@@ -97726,12 +97726,18 @@ const supportedPackageManagers = {
     npm: {
         name: 'npm',
         lockFilePatterns: ['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock'],
-        getCacheFolderPath: () => getCommandOutputNotEmpty('npm config get cache', 'Could not get npm cache folder path')
+        getCacheFolderPath: async (projectDir) => {
+            // npm config rejects workspace members unless the project prefix is explicit.
+            const prefix = projectDir
+                ? await getCommandOutputNotEmpty('npm prefix', 'Could not get npm project prefix', projectDir)
+                : undefined;
+            return getCommandOutputNotEmpty('npm config get cache', 'Could not get npm cache folder path', projectDir, prefix ? ['--prefix', prefix] : undefined);
+        }
     },
     pnpm: {
         name: 'pnpm',
         lockFilePatterns: ['pnpm-lock.yaml'],
-        getCacheFolderPath: () => getCommandOutputNotEmpty('pnpm store path --silent', 'Could not get pnpm cache folder path')
+        getCacheFolderPath: projectDir => getCommandOutputNotEmpty('pnpm store path --silent', 'Could not get pnpm cache folder path', projectDir)
     },
     yarn: {
         name: 'yarn',
@@ -97749,8 +97755,11 @@ const supportedPackageManagers = {
         }
     }
 };
-const getCommandOutput = async (toolCommand, cwd) => {
-    let { stdout, stderr, exitCode } = await getExecOutput(toolCommand, undefined, { ignoreReturnCode: true, ...(cwd && { cwd }) });
+const getCommandOutput = async (toolCommand, cwd, args) => {
+    let { stdout, stderr, exitCode } = await getExecOutput(toolCommand, args, {
+        ignoreReturnCode: true,
+        ...(cwd && { cwd })
+    });
     if (exitCode) {
         stderr = !stderr.trim()
             ? `The '${toolCommand}' command failed with exit code: ${exitCode}`
@@ -97759,8 +97768,8 @@ const getCommandOutput = async (toolCommand, cwd) => {
     }
     return stdout.trim();
 };
-const getCommandOutputNotEmpty = async (toolCommand, error, cwd) => {
-    const stdOut = await getCommandOutput(toolCommand, cwd);
+const getCommandOutputNotEmpty = async (toolCommand, error, cwd, args) => {
+    const stdOut = await getCommandOutput(toolCommand, cwd, args);
     if (!stdOut) {
         throw new Error(error);
     }
@@ -97842,18 +97851,8 @@ const getCacheDirectoriesForRootProject = async (packageManagerInfo) => {
     core_debug(`${packageManagerInfo.name}'s cache folder "${cacheFolderPath}" configured for the root directory`);
     return [cacheFolderPath];
 };
-/**
- * A function to find the cache directories configured for the repo
- * currently it handles only the case of PM=yarn && cacheDependencyPath is not empty
- * @param packageManagerInfo - an object having getCacheFolderPath method specific to given PM
- * @param cacheDependencyPath - either a single string or multiline string with possible glob patterns
- *                              expected to be the result of `core.getInput('cache-dependency-path')`
- * @return list of files on which the cache depends
- */
 const getCacheDirectories = async (packageManagerInfo, cacheDependencyPath) => {
-    // For yarn, if cacheDependencyPath is set, ask information about cache folders in each project
-    // folder satisfied by cacheDependencyPath https://github.com/actions/setup-node/issues/488
-    if (packageManagerInfo.name === 'yarn' && cacheDependencyPath) {
+    if (cacheDependencyPath) {
         return getCacheDirectoriesFromCacheDependencyPath(packageManagerInfo, cacheDependencyPath);
     }
     return getCacheDirectoriesForRootProject(packageManagerInfo);
