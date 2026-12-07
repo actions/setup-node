@@ -4,7 +4,6 @@
 # Files not needed at runtime are excluded from archives (tarball/zipball) that
 # actions consumers download, so they are smaller to fetch and faster to extract.
 /.github export-ignore
-/.licenses export-ignore
 /.vscode export-ignore
 /__tests__ export-ignore
 /docs export-ignore
