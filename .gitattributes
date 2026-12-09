@@ -3,7 +3,11 @@
 
 # Files not needed at runtime are excluded from archives (tarball/zipball) that
 # actions consumers download, so they are smaller to fetch and faster to extract.
-/.github export-ignore
+# .github/{tsc,eslint-stylish,eslint-compact}.json are registered as problem matchers at runtime (src/main.ts), so they are kept.
+/.github/ISSUE_TEMPLATE export-ignore
+/.github/workflows export-ignore
+/.github/dependabot.yml export-ignore
+/.github/pull_request_template.md export-ignore
 /.vscode export-ignore
 /__tests__ export-ignore
 /docs export-ignore
