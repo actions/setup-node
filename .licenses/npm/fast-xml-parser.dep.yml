@@ -1,6 +1,6 @@
 ---
 name: fast-xml-parser
-version: 5.7.2
+version: 5.12.1
 type: npm
 summary: Validate XML, Parse XML, Build XML without C/C++ based libraries
 homepage:

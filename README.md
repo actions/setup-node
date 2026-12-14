@@ -59,6 +59,10 @@ See [action.yml](action.yml)
     # Default: false
     check-latest: false
 
+    # Allow alpha releases when no stable release matches the version spec.
+    # Default: false
+    allow-alpha: false
+
     # Target architecture for Node to use. Examples: x86, x64. Will use system architecture by default.
     # Default: ''. The action use system architecture by default
     architecture: ''
@@ -151,9 +155,10 @@ Examples:
 
 **Note:** Like the other values, `*` will get the latest [locally-cached Node.js version](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2204-Readme.md#nodejs), or the latest version from [actions/node-versions](https://github.com/actions/node-versions/blob/main/versions-manifest.json), depending on the [`check-latest`](docs/advanced-usage.md#check-latest-version) input.
 
-`current`/`latest`/`node` always resolve to the latest [dist version](https://nodejs.org/dist/index.json).
+`current`/`latest`/`node` always resolve to the latest stable version from [dist index](https://nodejs.org/dist/index.json) (prerelease entries are skipped).
 That version is then downloaded from actions/node-versions if possible, or directly from Node.js if not.
-Since it will not be cached always, there is possibility of hitting rate limit when downloading from dist
+If no stable version is available in the dist index, setup fails with an explicit error.
+Since it will not always be cached, there is a possibility of hitting rate limits when downloading from dist.
 
 ### Checking in lockfiles
 
@@ -254,6 +259,7 @@ If the runner is not able to access github.com, any Nodejs versions requested du
 ## Advanced usage
 
  - [Check latest version](docs/advanced-usage.md#check-latest-version)
+ - [Allow alpha releases](docs/advanced-usage.md#allow-alpha-releases)
  - [Using a node version file](docs/advanced-usage.md#node-version-file)
  - [Using different architectures](docs/advanced-usage.md#architecture)
  - [Using v8 canary versions](docs/advanced-usage.md#v8-canary-versions)
