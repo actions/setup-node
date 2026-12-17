@@ -94354,13 +94354,11 @@ function getNodeVersionFromFile(versionFilePath) {
         const manifest = parse(contents);
         if (manifest?.tools?.node) {
             const node = manifest.tools.node;
-            if (typeof node === 'object' && node?.version) {
-                return node.version;
+            const version = typeof node === 'string' ? node : node.version;
+            if (!version) {
+                return null;
             }
-            if (typeof node === 'string') {
-                return node;
-            }
-            return null;
+            return version === 'lts' ? 'lts/*' : version;
         }
     }
     catch {
