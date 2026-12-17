@@ -74,16 +74,13 @@ export function getNodeVersionFromFile(versionFilePath: string): string | null {
     const manifest: Record<string, any> = parse(contents);
     if (manifest?.tools?.node) {
       const node = manifest.tools.node;
+      const version = typeof node === 'string' ? node : node.version;
 
-      if (typeof node === 'object' && node?.version) {
-        return node.version;
+      if (!version) {
+        return null;
       }
 
-      if (typeof node === 'string') {
-        return node;
-      }
-
-      return null;
+      return version === 'lts' ? 'lts/*' : version;
     }
   } catch {
     core.info('Node version file is not TOML file');
