@@ -479,6 +479,69 @@ describe('setup-node', () => {
     expect(addPathSpy).toHaveBeenCalledWith(expPath);
   });
 
+  it('sends GitHub token to GitHub manifest and release downloads when mirror and mirror-token are set', async () => {
+    os.platform = 'linux';
+    os.arch = 'x64';
+
+    const versionSpec = '12.16.2';
+    inputs['node-version'] = versionSpec;
+    inputs['token'] = 'github-secret-token';
+    inputs['mirror'] = 'https://my_mirror_url';
+    inputs['mirror-token'] = 'mirror-secret-token';
+
+    findSpy.mockImplementation(() => '');
+    dlSpy.mockImplementation(async () => '/some/temp/path');
+    const toolPath = path.normalize('/cache/node/12.16.2/x64');
+    exSpy.mockImplementation(async () => '/some/other/temp/path');
+    cacheSpy.mockImplementation(async () => toolPath);
+
+    await main.run();
+
+    expect(getManifestSpy).toHaveBeenCalledWith(
+      'actions',
+      'node-versions',
+      'token github-secret-token',
+      'main'
+    );
+    expect(dlSpy).toHaveBeenCalledWith(
+      'https://github.com/actions/node-versions/releases/download/12.16.2-20200507.95/node-12.16.2-linux-x64.tar.gz',
+      undefined,
+      'token github-secret-token'
+    );
+  });
+
+  it('sends GitHub token to manifest and mirror-token to mirror when falling back to mirror', async () => {
+    os.platform = 'linux';
+    os.arch = 'x64';
+
+    const versionSpec = '11.15.0';
+    const mirror = 'https://my_mirror_url';
+    inputs['node-version'] = versionSpec;
+    inputs['token'] = 'github-secret-token';
+    inputs['mirror'] = mirror;
+    inputs['mirror-token'] = 'mirror-secret-token';
+
+    findSpy.mockImplementation(() => '');
+    dlSpy.mockImplementation(async () => '/some/temp/path');
+    const toolPath = path.normalize('/cache/node/11.15.0/x64');
+    exSpy.mockImplementation(async () => '/some/other/temp/path');
+    cacheSpy.mockImplementation(async () => toolPath);
+
+    await main.run();
+
+    expect(getManifestSpy).toHaveBeenCalledWith(
+      'actions',
+      'node-versions',
+      'token github-secret-token',
+      'main'
+    );
+    expect(dlSpy).toHaveBeenCalledWith(
+      `${mirror}/dist/v11.15.0/node-v11.15.0-linux-x64.tar.gz`,
+      undefined,
+      'mirror-secret-token'
+    );
+  });
+
   it('falls back to a version from node dist', async () => {
     os.platform = 'linux';
     os.arch = 'x64';
@@ -792,6 +855,160 @@ describe('setup-node', () => {
     }, 10000);
   });
 
+  describe('allow-alpha', () => {
+    const olderAlpha = '27.0.0-alpha.0.0.9';
+    const newestAlpha = '27.0.0-alpha.0.0.10';
+    const files = ['linux-x64'];
+    let releases: INodeVersion[];
+
+    function expectInstalled(version: string) {
+      const toolPath = path.normalize(`/cache/node/${version}/${os.arch}`);
+      cacheSpy.mockImplementation(async () => toolPath);
+      getExecOutputSpy.mockImplementation(async () => ({
+        stdout: `v${version}`,
+        stderr: '',
+        exitCode: 0
+      }));
+      return toolPath;
+    }
+
+    beforeEach(() => {
+      os.platform = 'linux';
+      os.arch = 'x64';
+      inputs['allow-alpha'] = 'true';
+      inputs['node-version'] = '27';
+      releases = [
+        {version: `v${olderAlpha}`, files},
+        {version: `v${newestAlpha}`, files},
+        {version: 'v28.0.0-alpha.0.0.0', files},
+        {version: 'v26.1.0', files}
+      ];
+      getJsonSpy.mockImplementation(async () => ({result: releases}));
+      findSpy.mockReturnValue('');
+      dlSpy.mockImplementation(async () => '/some/temp/path');
+      exSpy.mockImplementation(async () => '/some/extracted/path');
+    });
+
+    it.each([
+      '27',
+      '27.x',
+      '27.0',
+      '27.0.0',
+      '^27.0.0',
+      '~27.0.0',
+      '>=27.0.0 <28.0.0'
+    ])('selects the newest matching alpha for %s', async versionSpec => {
+      inputs['node-version'] = versionSpec;
+      expectInstalled(newestAlpha);
+
+      await main.run();
+
+      expect(setFailedSpy).not.toHaveBeenCalled();
+      expect(dlSpy).toHaveBeenCalledWith(
+        `https://nodejs.org/dist/v${newestAlpha}/node-v${newestAlpha}-linux-x64.tar.gz`,
+        undefined,
+        undefined
+      );
+    });
+
+    it.each(['27', '27.0.0'])(
+      'prefers a stable release for %s over a newer alpha',
+      async versionSpec => {
+        inputs['node-version'] = versionSpec;
+        releases.push({version: 'v27.0.0', files});
+        expectInstalled('27.0.0');
+
+        await main.run();
+
+        expect(setFailedSpy).not.toHaveBeenCalled();
+        expect(cacheSpy).toHaveBeenCalledWith(
+          '/some/extracted/path',
+          'node',
+          '27.0.0',
+          'x64'
+        );
+      }
+    );
+
+    it.each([undefined, 'false'])(
+      'does not select an alpha and suggests the input when allow-alpha is %s',
+      async allowAlpha => {
+        inputs['allow-alpha'] = allowAlpha;
+        await main.run();
+        expect(setFailedSpy).toHaveBeenCalledWith(
+          "Unable to find Node version '27' for platform linux and architecture x64. A matching alpha release is available; set 'allow-alpha: true' to use it."
+        );
+        expect(dlSpy).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['latest', 'current', 'node'])(
+      'installs the newest stable release for %s',
+      async versionSpec => {
+        inputs['node-version'] = versionSpec;
+        expectInstalled('26.1.0');
+
+        await main.run();
+
+        expect(setFailedSpy).not.toHaveBeenCalled();
+        expect(cacheSpy).toHaveBeenCalledWith(
+          '/some/extracted/path',
+          'node',
+          '26.1.0',
+          'x64'
+        );
+      }
+    );
+
+    it('does not suggest allow-alpha when no alpha matches', async () => {
+      inputs['allow-alpha'] = 'false';
+      inputs['node-version'] = '29';
+      await main.run();
+      expect(setFailedSpy).toHaveBeenCalledWith(
+        "Unable to find Node version '29' for platform linux and architecture x64."
+      );
+    });
+
+    it('respects an explicit prerelease lower bound', async () => {
+      inputs['node-version'] = '>=27.0.0-alpha.0.0.99';
+      await main.run();
+      expect(setFailedSpy).toHaveBeenCalledWith(
+        "Unable to find Node version '>=27.0.0-alpha.0.0.99' for platform linux and architecture x64."
+      );
+      expect(dlSpy).not.toHaveBeenCalled();
+    });
+
+    it('reuses a cached alpha instead of downloading it again', async () => {
+      const toolPath = expectInstalled(newestAlpha);
+      findSpy.mockImplementation((_tool, version) =>
+        version === `v${newestAlpha}` ? toolPath : ''
+      );
+
+      await main.run();
+
+      expect(setFailedSpy).not.toHaveBeenCalled();
+      expect(dlSpy).not.toHaveBeenCalled();
+      expect(addPathSpy).toHaveBeenCalledWith(path.join(toolPath, 'bin'));
+    });
+
+    it('downloads a newer alpha when only an older alpha is cached', async () => {
+      findSpy.mockImplementation((_tool, version) =>
+        version === `v${olderAlpha}` ? `/cache/node/${olderAlpha}/x64` : ''
+      );
+      expectInstalled(newestAlpha);
+
+      await main.run();
+
+      expect(setFailedSpy).not.toHaveBeenCalled();
+      expect(cacheSpy).toHaveBeenCalledWith(
+        '/some/extracted/path',
+        'node',
+        newestAlpha,
+        'x64'
+      );
+    });
+  });
+
   describe('LTS version', () => {
     useRetryTimers();
 
@@ -993,6 +1210,111 @@ describe('setup-node', () => {
         expect(logSpy).toHaveBeenCalledWith('getting latest node version...');
       }
     );
+
+    it.each(['latest', 'current', 'node'])(
+      'skips a newer prerelease and selects the latest stable version for %s',
+      async inputVersion => {
+        // Arrange
+        inputs['node-version'] = inputVersion;
+        const stableVersion = nodeTestDist[0];
+        const prereleaseVersion = {
+          ...nodeTestDist[0],
+          version: 'v99.0.0-alpha.1'
+        };
+
+        os.platform = 'darwin';
+        os.arch = 'x64';
+
+        const cleanStableVersion = stableVersion.version.replace(/^v/, '');
+        const toolPath = path.normalize(
+          `/cache/node/${cleanStableVersion}/x64`
+        );
+
+        findSpy.mockImplementation(() => '');
+        getManifestSpy.mockImplementation(() => {
+          throw new Error('Unable to download manifest');
+        });
+        getJsonSpy.mockImplementation((url: any) => {
+          if (url === nodeVersionsManifestUrl) {
+            throw new Error('Unable to download raw manifest');
+          }
+
+          return {result: [prereleaseVersion, ...nodeTestDist]};
+        });
+        dlSpy.mockImplementation(async () => '/some/temp/path');
+        exSpy.mockImplementation(async () => '/some/other/temp/path');
+        cacheSpy.mockImplementation(async () => toolPath);
+        getExecOutputSpy.mockImplementation(async () => ({
+          stdout: `v${cleanStableVersion}\n`,
+          stderr: '',
+          exitCode: 0
+        }));
+
+        // Act
+        await runWithRetries();
+
+        // assert
+        expect(findSpy).toHaveBeenCalledWith(
+          'node',
+          stableVersion.version,
+          'x64'
+        );
+        expect(findSpy).not.toHaveBeenCalledWith(
+          'node',
+          prereleaseVersion.version,
+          'x64'
+        );
+        expect(dlSpy).toHaveBeenCalledWith(
+          `https://nodejs.org/dist/v${cleanStableVersion}/node-v${cleanStableVersion}-darwin-x64.tar.gz`,
+          undefined,
+          undefined
+        );
+        expect(setFailedSpy).not.toHaveBeenCalled();
+        expect(addPathSpy).toHaveBeenCalledWith(path.join(toolPath, 'bin'));
+      }
+    );
+
+    const prereleaseOnlyIndex = [
+      {...nodeTestDist[0], version: 'v99.0.0-alpha.1'}
+    ];
+
+    it.each([
+      ['latest', 'an empty index', []],
+      ['current', 'an empty index', []],
+      ['node', 'an empty index', []],
+      ['latest', 'a prerelease-only index', prereleaseOnlyIndex],
+      ['current', 'a prerelease-only index', prereleaseOnlyIndex],
+      ['node', 'a prerelease-only index', prereleaseOnlyIndex]
+    ])(
+      'fails with the stable-version error for %s with %s',
+      async (inputVersion, _description, index) => {
+        // Arrange
+        inputs['node-version'] = inputVersion;
+
+        os.platform = 'darwin';
+        os.arch = 'x64';
+
+        findSpy.mockImplementation(() => '');
+        getManifestSpy.mockImplementation(() => {
+          throw new Error('Unable to download manifest');
+        });
+        getJsonSpy.mockImplementation((url: any) => {
+          if (url === nodeVersionsManifestUrl) {
+            throw new Error('Unable to download raw manifest');
+          }
+
+          return {result: index};
+        });
+
+        // Act
+        await runWithRetries();
+
+        // assert
+        expect(setFailedSpy).toHaveBeenCalledWith(
+          `Unable to find a stable Node version for '${inputVersion}' on platform ${os.platform} and architecture ${os.arch}.`
+        );
+      }
+    );
   });
 
   describe('latest alias syntax from cache', () => {
@@ -1017,6 +1339,11 @@ describe('setup-node', () => {
         // assert
 
         expect(logSpy).toHaveBeenCalledWith('getting latest node version...');
+        expect(findSpy).toHaveBeenCalledWith(
+          'node',
+          expectedVersion.version,
+          'x64'
+        );
         expect(logSpy).toHaveBeenCalledWith(`Found in cache @ ${toolPath}`);
       }
     );
