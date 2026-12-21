@@ -99,6 +99,8 @@ Exact alpha versions such as `27.0.0-alpha.0.0.0` work without `allow-alpha`.
 ## Node version file
 
 The `node-version-file` input accepts a path to a file containing the version of Node.js to be used by a project, for example `.nvmrc`, `.node-version`, `.tool-versions`, `mise.toml`, or `package.json`. If both the `node-version` and the `node-version-file` inputs are provided then the `node-version` input is used.
+
+In `mise.toml`, `node = "lts"` under `[tools]` is interpreted as `lts/*`.
 See [supported version syntax](https://github.com/actions/setup-node#supported-version-syntax).
 
 > The action resolves a relative `node-version-file` path against `GITHUB_WORKSPACE`, which is the repository root by default. If the input is a full absolute path, the action uses that path directly instead of appending it to the workspace.
