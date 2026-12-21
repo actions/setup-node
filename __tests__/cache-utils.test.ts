@@ -215,23 +215,56 @@ describe('cache-utils', () => {
       lstatSpy.mockRestore();
     });
 
-    it.each([
-      [supportedPackageManagers.npm, ''],
-      [supportedPackageManagers.npm, '/dir/file.lock'],
-      [supportedPackageManagers.npm, '/**/file.lock'],
-      [supportedPackageManagers.pnpm, ''],
-      [supportedPackageManagers.pnpm, '/dir/file.lock'],
-      [supportedPackageManagers.pnpm, '/**/file.lock']
-    ])(
-      'getCacheDirectoriesPaths should return one dir for non yarn',
-      async (packageManagerInfo, cacheDependency) => {
+    it.each(['npm', 'pnpm'] as const)(
+      'uses the current directory for %s without cache-dependency-path',
+      async manager => {
         mockGetCommandOutput(getExecOutputSpy, () => 'foo');
         const dirs = await cacheUtils.getCacheDirectories(
-          packageManagerInfo,
-          cacheDependency
+          supportedPackageManagers[manager],
+          ''
         );
         expect(dirs).toEqual(['foo']);
         expect(getExecOutputSpy).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it.each(['npm', 'pnpm'] as const)(
+      'discovers project-specific and shared %s caches from the matched lockfiles',
+      async manager => {
+        const lockfile = supportedPackageManagers[manager].lockFilePatterns[0];
+        const projects = ['frontend', 'backend', 'tools'].map(dir =>
+          path.resolve(dir)
+        );
+        globCreateSpy.mockImplementation(() =>
+          MockGlobber.create(projects.map(dir => path.join(dir, lockfile)))
+        );
+        const workspaceRoot = path.resolve('workspace with spaces');
+        mockGetCommandOutput(getExecOutputSpy, (command, cwd) => {
+          if (command === 'npm prefix') return workspaceRoot;
+          return cwd === projects[0] ? 'frontend-cache' : 'shared-cache';
+        });
+
+        const dirs = await cacheUtils.getCacheDirectories(
+          supportedPackageManagers[manager],
+          `**/${lockfile}`
+        );
+
+        expect(dirs).toEqual(['frontend-cache', 'shared-cache']);
+        for (const cwd of projects) {
+          if (manager === 'npm') {
+            expect(getExecOutputSpy).toHaveBeenCalledWith(
+              'npm config get cache',
+              ['--prefix', workspaceRoot],
+              expect.objectContaining({cwd})
+            );
+          } else {
+            expect(getExecOutputSpy).toHaveBeenCalledWith(
+              'pnpm store path --silent',
+              undefined,
+              expect.objectContaining({cwd})
+            );
+          }
+        }
       }
     );
 
