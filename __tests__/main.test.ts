@@ -288,6 +288,33 @@ describe('main tests', () => {
       ).toThrow(/Exceeded the maximum of \d+ volta\.extends hops/);
     });
 
+    // a0 -> a1 -> ... -> a{hops}, where only the last file declares a version.
+    const mockExtendsChain = (hops: number) => {
+      const files: Record<string, string> = {};
+      for (let i = 0; i < hops; i++) {
+        files[`/tmp/chain/a${i}.json`] =
+          `{"volta": {"extends": "./a${i + 1}.json"}}`;
+      }
+      files[`/tmp/chain/a${hops}.json`] = '{"volta": {"node": "20.1.0"}}';
+      mockFiles(files);
+    };
+
+    it('resolves a volta.extends chain of exactly the maximum number of hops', () => {
+      mockExtendsChain(100);
+
+      expect(realUtil.getNodeVersionFromFile('/tmp/chain/a0.json')).toBe(
+        '20.1.0'
+      );
+    });
+
+    it('rejects a volta.extends chain one hop beyond the maximum', () => {
+      mockExtendsChain(101);
+
+      expect(() =>
+        realUtil.getNodeVersionFromFile('/tmp/chain/a0.json')
+      ).toThrow(/Exceeded the maximum of 100 volta\.extends hops/);
+    });
+
     it('surfaces a missing volta.extends target instead of falling back to text parsing', () => {
       // Without this, the "does not exist" error is swallowed by the JSON
       // fallback and the parent's raw contents get reported as the version.
