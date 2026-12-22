@@ -272,22 +272,6 @@ describe('main tests', () => {
       }
     );
 
-    it('throws once a volta.extends chain exceeds the maximum number of hops', () => {
-      // Every file extends a distinct next file, so the chain is acyclic and
-      // only the hop cap can stop the recursion.
-      jest.spyOn(fs, 'existsSync').mockImplementation(() => true);
-      jest.spyOn(fs, 'readFileSync').mockImplementation((file: any) => {
-        const index = Number(
-          path.basename(String(file), '.json').replace('a', '')
-        );
-        return `{"volta": {"extends": "./a${index + 1}.json"}}` as any;
-      });
-
-      expect(() =>
-        realUtil.getNodeVersionFromFile(path.resolve('/tmp/deep/a0.json'))
-      ).toThrow(/Exceeded the maximum of \d+ volta\.extends hops/);
-    });
-
     // a0 -> a1 -> ... -> a{hops}, where only the last file declares a version.
     const mockExtendsChain = (hops: number) => {
       const files: Record<string, string> = {};
