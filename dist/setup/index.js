@@ -101576,7 +101576,54 @@ function getNodejsDistribution(installerOptions) {
     return distribution;
 }
 
+;// CONCATENATED MODULE: ./src/npm.ts
+
+
+
+
+
+
+
+
+async function installNpm(version, sha512) {
+    if ((0,node_modules_semver.valid)(version) !== version) {
+        throw new Error('npm-version must be an exact semantic version');
+    }
+    if (!/^[a-fA-F0-9]{128}$/.test(sha512)) {
+        throw new Error('npm-sha512 must be a SHA-512 checksum in hexadecimal');
+    }
+    const directory = await external_fs_default().promises.mkdtemp(external_path_default().join(external_os_default().tmpdir(), 'setup-node-npm-'));
+    try {
+        const archive = external_path_default().join(directory, 'npm.tgz');
+        await downloadTool(`https://registry.npmjs.org/npm/-/npm-${version}.tgz`, archive);
+        const hash = (0,external_crypto_namespaceObject.createHash)('sha512');
+        for await (const chunk of external_fs_default().createReadStream(archive)) {
+            hash.update(chunk);
+        }
+        if (hash.digest('hex') !== sha512.toLowerCase()) {
+            throw new Error(`SHA-512 checksum mismatch for npm ${version}`);
+        }
+        core_info(`Installing npm ${version}`);
+        await exec_exec('npm', [
+            'install',
+            '--global',
+            '--ignore-scripts',
+            archive
+        ]);
+        const result = await getExecOutput('npm', ['--version'], {
+            silent: true
+        });
+        if (result.stdout.trim() !== version) {
+            throw new Error(`Installed npm version does not match ${version}`);
+        }
+    }
+    finally {
+        await external_fs_default().promises.rm(directory, { recursive: true, force: true });
+    }
+}
+
 ;// CONCATENATED MODULE: ./src/main.ts
+
 
 
 
@@ -101595,6 +101642,11 @@ async function run() {
         // If not supplied then task is still used to setup proxy, auth, etc...
         //
         const version = resolveVersionInput();
+        const npmVersion = getInput('npm-version');
+        const npmSha512 = getInput('npm-sha512');
+        if (Boolean(npmVersion) !== Boolean(npmSha512)) {
+            throw new Error('npm-version and npm-sha512 must be provided together');
+        }
         let arch = getInput('architecture');
         const cache = getInput('cache');
         const packagemanagercache = (getInput('package-manager-cache') || 'true').toUpperCase() ===
@@ -101632,6 +101684,9 @@ async function run() {
             };
             const nodeDistribution = getNodejsDistribution(nodejsInfo);
             await nodeDistribution.setupNodeJs();
+        }
+        if (npmVersion) {
+            await installNpm(npmVersion, npmSha512);
         }
         await printEnvDetailsAndSetOutput();
         const registryUrl = getInput('registry-url');

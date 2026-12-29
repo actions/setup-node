@@ -53,6 +53,11 @@ See [action.yml](action.yml)
     # If node-version and node-version-file are both provided the action will use version from node-version.
     node-version-file: ''
 
+    # Exact npm version and the SHA-512 hex digest of its registry tarball.
+    # Both inputs must be provided together.
+    npm-version: ''
+    npm-sha512: ''
+
     # Set this option if you want the action to check for the latest available version
     # that satisfies the version spec.
     # It will only get affect for lts Nodejs versions (12.x, >=10.15.0, lts/Hydrogen).
@@ -143,6 +148,12 @@ steps:
 ```
 
 The `node-version` input is optional. If not supplied, the node version from PATH will be used. However, it is recommended to always specify Node.js version and not rely on the system one.
+
+To replace the npm bundled with Node.js, set both `npm-version` to an exact
+version and `npm-sha512` to the independently verified 128-character hexadecimal
+SHA-512 digest of `https://registry.npmjs.org/npm/-/npm-<version>.tgz`. The
+action verifies the archive before installing it globally. Ensure that the
+requested npm version is compatible with the selected Node.js version.
 
 The action will first check the local cache for a semver match. If unable to find a specific version in the cache, the action will attempt to download a version of Node.js. It will pull LTS versions from [node-versions releases](https://github.com/actions/node-versions/releases) and on miss or failure will fall back to the previous behavior of downloading directly from [node dist](https://nodejs.org/dist/).
 
