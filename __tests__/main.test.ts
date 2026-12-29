@@ -240,6 +240,27 @@ describe('main tests', () => {
       jest.restoreAllMocks();
     });
 
+    it.each([
+      ['v24\n', '24'],
+      ['24.12.3', '24.12.3'],
+      ['lts/*', 'lts/*'],
+      ['>=20 <25', '>=20 <25']
+    ])(
+      'reads .nvmrc version %s without trying structured formats',
+      (contents, expected) => {
+        jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+        jest.spyOn(fs, 'readFileSync').mockReturnValue(contents);
+
+        expect(util.getNodeVersionFromFile('/project/.nvmrc')).toBe(expected);
+        expect(infoSpy).not.toHaveBeenCalledWith(
+          'Node version file is not JSON file'
+        );
+        expect(infoSpy).not.toHaveBeenCalledWith(
+          'Node version file is not TOML file'
+        );
+      }
+    );
+
     each`
       contents                                                                                   | expected
       ${'12'}                                                                                    | ${'12'}
