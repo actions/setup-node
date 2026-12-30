@@ -185,7 +185,7 @@ describe('main tests', () => {
       expect(core.setFailed).not.toHaveBeenCalled();
     });
 
-    it.each([{'npm-version': '12.0.2'}, {'npm-sha512': 'a'.repeat(128)}])(
+    it.each([{'npm-version': '12.0.2'}, {'npm-shasum': 'a'.repeat(128)}])(
       'fails if only one npm input is supplied: %o',
       async input => {
         Object.assign(inputs, input);
@@ -193,7 +193,7 @@ describe('main tests', () => {
         await main.run();
 
         expect(core.setFailed).toHaveBeenCalledWith(
-          'npm-version and npm-sha512 must be provided together'
+          'npm-version and npm-shasum must be provided together'
         );
         expect(npm.installNpm).not.toHaveBeenCalled();
         expect(setupNodeJsSpy).not.toHaveBeenCalled();
@@ -203,7 +203,7 @@ describe('main tests', () => {
     it('installs npm after setting up the requested Node version', async () => {
       inputs['node-version'] = '24';
       inputs['npm-version'] = '12.0.2';
-      inputs['npm-sha512'] = 'a'.repeat(128);
+      inputs['npm-shasum'] = 'a'.repeat(128);
       inputs['package-manager-cache'] = 'false';
       jest.mocked(npm.installNpm).mockResolvedValue();
 
@@ -218,7 +218,7 @@ describe('main tests', () => {
 
     it('reports an npm installation failure', async () => {
       inputs['npm-version'] = '12.0.2';
-      inputs['npm-sha512'] = 'a'.repeat(128);
+      inputs['npm-shasum'] = 'a'.repeat(128);
       jest
         .mocked(npm.installNpm)
         .mockRejectedValue(new Error('install failed'));

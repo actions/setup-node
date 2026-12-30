@@ -15,7 +15,7 @@ export async function installNpm(
     throw new Error('npm-version must be an exact semantic version');
   }
   if (!/^[a-fA-F0-9]{128}$/.test(sha512)) {
-    throw new Error('npm-sha512 must be a SHA-512 checksum in hexadecimal');
+    throw new Error('npm-shasum must be a SHA-512 checksum in hexadecimal');
   }
 
   const directory = await fs.promises.mkdtemp(

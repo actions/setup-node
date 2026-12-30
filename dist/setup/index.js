@@ -101596,7 +101596,7 @@ async function installNpm(version, sha512) {
         throw new Error('npm-version must be an exact semantic version');
     }
     if (!/^[a-fA-F0-9]{128}$/.test(sha512)) {
-        throw new Error('npm-sha512 must be a SHA-512 checksum in hexadecimal');
+        throw new Error('npm-shasum must be a SHA-512 checksum in hexadecimal');
     }
     const directory = await external_fs_default().promises.mkdtemp(external_path_default().join(external_os_default().tmpdir(), 'setup-node-npm-'));
     try {
@@ -101649,9 +101649,9 @@ async function run() {
         //
         const version = resolveVersionInput();
         const npmVersion = getInput('npm-version');
-        const npmSha512 = getInput('npm-sha512');
+        const npmSha512 = getInput('npm-shasum');
         if (Boolean(npmVersion) !== Boolean(npmSha512)) {
-            throw new Error('npm-version and npm-sha512 must be provided together');
+            throw new Error('npm-version and npm-shasum must be provided together');
         }
         let arch = getInput('architecture');
         const cache = getInput('cache');
