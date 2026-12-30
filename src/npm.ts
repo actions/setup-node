@@ -35,13 +35,26 @@ export async function installNpm(
       throw new Error(`SHA-512 checksum mismatch for npm ${version}`);
     }
 
+    const runnerTemp = process.env['RUNNER_TEMP'];
+    if (!runnerTemp) {
+      throw new Error('Expected RUNNER_TEMP to be defined');
+    }
+    // Keep the installation available for later steps; the runner cleans it up.
+    const prefix = await fs.promises.mkdtemp(
+      path.join(runnerTemp, 'setup-node-npm-prefix-')
+    );
     core.info(`Installing npm ${version}`);
     await exec.exec('npm', [
       'install',
       '--global',
+      '--prefix',
+      prefix,
       '--ignore-scripts',
       archive
     ]);
+    core.addPath(
+      process.platform === 'win32' ? prefix : path.join(prefix, 'bin')
+    );
     const result = await exec.getExecOutput('npm', ['--version'], {
       silent: true
     });
