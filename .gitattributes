@@ -1,27 +1,21 @@
 * text=auto eol=lf
 .licenses/** -diff linguist-generated=true
 
-# Files not needed at runtime are excluded from archives (tarball/zipball) that
-# actions consumers download, so they are smaller to fetch and faster to extract.
-# .github/{tsc,eslint-stylish,eslint-compact}.json are registered as problem matchers at runtime (src/main.ts), so they are kept.
-/.github/ISSUE_TEMPLATE export-ignore
-/.github/workflows export-ignore
-/.github/dependabot.yml export-ignore
-/.github/pull_request_template.md export-ignore
-/.vscode export-ignore
-/__tests__ export-ignore
-/docs export-ignore
-/src export-ignore
-/.gitattributes export-ignore
-/.gitignore export-ignore
-/.licensed.yml export-ignore
-/.prettierignore export-ignore
-/.prettierrc.json export-ignore
-/CODEOWNERS export-ignore
-/CODE_OF_CONDUCT.md export-ignore
-/README.md export-ignore
-/eslint.config.mjs export-ignore
-/jest.config.ts export-ignore
-/package.json export-ignore
-/package-lock.json export-ignore
-/tsconfig.json export-ignore
+# Archives (tarball/zipball) that actions consumers download contain only the
+# files listed below, so they are smaller to fetch and faster to extract.
+# Everything is excluded by default: add any new runtime file to this list.
+* export-ignore
+/action.yml -export-ignore
+/LICENSE -export-ignore
+/dist -export-ignore
+/dist/** -export-ignore
+/externals -export-ignore
+/externals/** -export-ignore
+# License notices for the dependencies bundled into dist/
+/.licenses -export-ignore
+/.licenses/** -export-ignore
+# Problem matchers registered at runtime (src/main.ts)
+/.github -export-ignore
+/.github/tsc.json -export-ignore
+/.github/eslint-stylish.json -export-ignore
+/.github/eslint-compact.json -export-ignore
