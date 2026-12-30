@@ -1,2 +1,21 @@
 * text=auto eol=lf
 .licenses/** -diff linguist-generated=true
+
+# Archives (tarball/zipball) that actions consumers download contain only the
+# files listed below, so they are smaller to fetch and faster to extract.
+# Everything is excluded by default: add any new runtime file to this list.
+* export-ignore
+/action.yml -export-ignore
+/LICENSE -export-ignore
+/dist -export-ignore
+/dist/** -export-ignore
+/externals -export-ignore
+/externals/** -export-ignore
+# License notices for the dependencies bundled into dist/
+/.licenses -export-ignore
+/.licenses/** -export-ignore
+# Problem matchers registered at runtime (src/main.ts)
+/.github -export-ignore
+/.github/tsc.json -export-ignore
+/.github/eslint-stylish.json -export-ignore
+/.github/eslint-compact.json -export-ignore
