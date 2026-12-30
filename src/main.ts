@@ -11,6 +11,7 @@ import {isCacheFeatureAvailable} from './cache-utils.js';
 import {getNodejsDistribution} from './distributions/installer-factory.js';
 import {getNodeVersionFromFile, printEnvDetailsAndSetOutput} from './util.js';
 import {State} from './constants.js';
+import {installNpm} from './npm.js';
 
 export async function run() {
   try {
@@ -19,6 +20,12 @@ export async function run() {
     // If not supplied then task is still used to setup proxy, auth, etc...
     //
     const version = resolveVersionInput();
+    const npmVersion = core.getInput('npm-version');
+    const npmSha512 = core.getInput('npm-sha512');
+
+    if (Boolean(npmVersion) !== Boolean(npmSha512)) {
+      throw new Error('npm-version and npm-sha512 must be provided together');
+    }
 
     let arch = core.getInput('architecture');
     const cache = core.getInput('cache');
@@ -69,6 +76,10 @@ export async function run() {
       };
       const nodeDistribution = getNodejsDistribution(nodejsInfo);
       await nodeDistribution.setupNodeJs();
+    }
+
+    if (npmVersion) {
+      await installNpm(npmVersion, npmSha512);
     }
 
     await printEnvDetailsAndSetOutput();

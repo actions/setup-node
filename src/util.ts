@@ -15,6 +15,10 @@ export function getNodeVersionFromFile(versionFilePath: string): string | null {
 
   const contents = fs.readFileSync(versionFilePath, 'utf8');
 
+  if (path.basename(versionFilePath) === '.nvmrc') {
+    return getPlainVersion(contents);
+  }
+
   // Try parsing the file as an NPM `package.json` file.
   try {
     const manifest = JSON.parse(contents);
@@ -89,6 +93,10 @@ export function getNodeVersionFromFile(versionFilePath: string): string | null {
     core.info('Node version file is not TOML file');
   }
 
+  return getPlainVersion(contents);
+}
+
+function getPlainVersion(contents: string): string {
   const found = contents.match(/^(?:node(js)?\s+)?v?(?<version>[^\s]+)$/m);
   return found?.groups?.version ?? contents.trim();
 }

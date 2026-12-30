@@ -94303,6 +94303,9 @@ function getNodeVersionFromFile(versionFilePath) {
         throw new Error(`The specified node version file at: ${versionFilePath} does not exist`);
     }
     const contents = fs.readFileSync(versionFilePath, 'utf8');
+    if (path.basename(versionFilePath) === '.nvmrc') {
+        return getPlainVersion(contents);
+    }
     // Try parsing the file as an NPM `package.json` file.
     try {
         const manifest = JSON.parse(contents);
@@ -94366,6 +94369,9 @@ function getNodeVersionFromFile(versionFilePath) {
     catch {
         core.info('Node version file is not TOML file');
     }
+    return getPlainVersion(contents);
+}
+function getPlainVersion(contents) {
     const found = contents.match(/^(?:node(js)?\s+)?v?(?<version>[^\s]+)$/m);
     return found?.groups?.version ?? contents.trim();
 }

@@ -72,6 +72,10 @@ jest.unstable_mockModule('@actions/io', () => ({
   cp: jest.fn()
 }));
 
+jest.unstable_mockModule('../src/npm.js', () => ({
+  installNpm: jest.fn()
+}));
+
 // Pre-import real util before mocking so we can spread it
 const realUtil = await import('../src/util.js');
 
@@ -86,6 +90,7 @@ const exec = await import('@actions/exec');
 const tc = await import('@actions/tool-cache');
 const cache = await import('@actions/cache');
 const io = await import('@actions/io');
+const npm = await import('../src/npm.js');
 const main = await import('../src/main.js');
 const util = await import('../src/util.js');
 const {default: OfficialBuilds} =
@@ -170,6 +175,60 @@ describe('main tests', () => {
     jest.restoreAllMocks();
   }, 100000);
 
+  describe('npm version inputs', () => {
+    it('leaves npm unchanged when neither input is supplied', async () => {
+      inputs['package-manager-cache'] = 'false';
+
+      await main.run();
+
+      expect(npm.installNpm).not.toHaveBeenCalled();
+      expect(core.setFailed).not.toHaveBeenCalled();
+    });
+
+    it.each([{'npm-version': '12.0.2'}, {'npm-sha512': 'a'.repeat(128)}])(
+      'fails if only one npm input is supplied: %o',
+      async input => {
+        Object.assign(inputs, input);
+
+        await main.run();
+
+        expect(core.setFailed).toHaveBeenCalledWith(
+          'npm-version and npm-sha512 must be provided together'
+        );
+        expect(npm.installNpm).not.toHaveBeenCalled();
+        expect(setupNodeJsSpy).not.toHaveBeenCalled();
+      }
+    );
+
+    it('installs npm after setting up the requested Node version', async () => {
+      inputs['node-version'] = '24';
+      inputs['npm-version'] = '12.0.2';
+      inputs['npm-sha512'] = 'a'.repeat(128);
+      inputs['package-manager-cache'] = 'false';
+      jest.mocked(npm.installNpm).mockResolvedValue();
+
+      await main.run();
+
+      expect(core.setFailed).not.toHaveBeenCalled();
+      expect(npm.installNpm).toHaveBeenCalledWith('12.0.2', 'a'.repeat(128));
+      expect(setupNodeJsSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        jest.mocked(npm.installNpm).mock.invocationCallOrder[0]
+      );
+    });
+
+    it('reports an npm installation failure', async () => {
+      inputs['npm-version'] = '12.0.2';
+      inputs['npm-sha512'] = 'a'.repeat(128);
+      jest
+        .mocked(npm.installNpm)
+        .mockRejectedValue(new Error('install failed'));
+
+      await main.run();
+
+      expect(core.setFailed).toHaveBeenCalledWith('install failed');
+    });
+  });
+
   describe('getNodeVersionFromFile', () => {
     beforeEach(() => {
       (util.getNodeVersionFromFile as jest.Mock).mockImplementation(
@@ -180,6 +239,27 @@ describe('main tests', () => {
     afterEach(() => {
       jest.restoreAllMocks();
     });
+
+    it.each([
+      ['v24\n', '24'],
+      ['24.12.3', '24.12.3'],
+      ['lts/*', 'lts/*'],
+      ['>=20 <25', '>=20 <25']
+    ])(
+      'reads .nvmrc version %s without trying structured formats',
+      (contents, expected) => {
+        jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+        jest.spyOn(fs, 'readFileSync').mockReturnValue(contents);
+
+        expect(util.getNodeVersionFromFile('/project/.nvmrc')).toBe(expected);
+        expect(infoSpy).not.toHaveBeenCalledWith(
+          'Node version file is not JSON file'
+        );
+        expect(infoSpy).not.toHaveBeenCalledWith(
+          'Node version file is not TOML file'
+        );
+      }
+    );
 
     each`
       contents                                                                                   | expected
