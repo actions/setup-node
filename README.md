@@ -155,6 +155,19 @@ SHA-512 digest of `https://registry.npmjs.org/npm/-/npm-<version>.tgz`. The
 action verifies the archive before installing it globally. Ensure that the
 requested npm version is compatible with the selected Node.js version.
 
+For example, to calculate the digest for npm 12.2.3:
+
+```sh
+npm_version=12.2.3
+curl -fsSLo "npm-${npm_version}.tgz" "https://registry.npmjs.org/npm/-/npm-${npm_version}.tgz" &&
+  shasum -a 512 "npm-${npm_version}.tgz"
+```
+
+Verify the digest against a trusted independent source, then copy the
+128-character checksum (not the filename) into `npm-sha512`. Recalculate and
+verify it whenever `npm-version` changes. The downloaded tarball can be deleted
+afterward.
+
 The action will first check the local cache for a semver match. If unable to find a specific version in the cache, the action will attempt to download a version of Node.js. It will pull LTS versions from [node-versions releases](https://github.com/actions/node-versions/releases) and on miss or failure will fall back to the previous behavior of downloading directly from [node dist](https://nodejs.org/dist/).
 
 For information regarding locally cached versions of Node.js on GitHub hosted runners, check out [GitHub Actions Runner Images](https://github.com/actions/runner-images).
