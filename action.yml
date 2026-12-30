@@ -7,8 +7,8 @@ inputs:
   node-version-file:
     description: 'File containing the version Spec of the version to use.  Examples: package.json, .nvmrc, .node-version, .tool-versions, mise.toml.'
   npm-version:
-    description: 'Exact npm version to install globally after setting up Node.js. Requires npm-shasum.'
-  npm-shasum:
+    description: 'Exact npm version to install globally after setting up Node.js. Requires npm-sha512.'
+  npm-sha512:
     description: 'SHA-512 checksum in hexadecimal of the npm registry tarball for npm-version.'
   architecture:
     description: 'Target architecture for Node to use. Examples: x86, x64. Will use system architecture by default.'

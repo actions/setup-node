@@ -77,7 +77,7 @@ describe('installNpm', () => {
 
   it('rejects an invalid checksum before downloading', async () => {
     await expect(installNpm(version, 'invalid')).rejects.toThrow(
-      'npm-shasum must be a SHA-512 checksum in hexadecimal'
+      'npm-sha512 must be a SHA-512 checksum in hexadecimal'
     );
     expect(tc.downloadTool).not.toHaveBeenCalled();
   });

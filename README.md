@@ -56,7 +56,7 @@ See [action.yml](action.yml)
     # Exact npm version and the SHA-512 hex digest of its registry tarball.
     # Both inputs must be provided together.
     npm-version: ''
-    npm-shasum: ''
+    npm-sha512: ''
 
     # Set this option if you want the action to check for the latest available version
     # that satisfies the version spec.
@@ -150,7 +150,7 @@ steps:
 The `node-version` input is optional. If not supplied, the node version from PATH will be used. However, it is recommended to always specify Node.js version and not rely on the system one.
 
 To replace the npm bundled with Node.js, set both `npm-version` to an exact
-version and `npm-shasum` to the independently verified 128-character hexadecimal
+version and `npm-sha512` to the independently verified 128-character hexadecimal
 SHA-512 digest of `https://registry.npmjs.org/npm/-/npm-<version>.tgz`. The
 action verifies the archive before installing it globally. Ensure that the
 requested npm version is compatible with the selected Node.js version.

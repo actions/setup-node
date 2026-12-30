@@ -21,10 +21,10 @@ export async function run() {
     //
     const version = resolveVersionInput();
     const npmVersion = core.getInput('npm-version');
-    const npmSha512 = core.getInput('npm-shasum');
+    const npmSha512 = core.getInput('npm-sha512');
 
     if (Boolean(npmVersion) !== Boolean(npmSha512)) {
-      throw new Error('npm-version and npm-shasum must be provided together');
+      throw new Error('npm-version and npm-sha512 must be provided together');
     }
 
     let arch = core.getInput('architecture');
