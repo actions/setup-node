@@ -277,25 +277,95 @@ export default abstract class BaseDistribution {
         extPath = nestedPath;
       }
     } else {
-      extPath = await tc.extractTar(downloadPath, undefined, [
+      return this.extractAndCacheTar(downloadPath, info);
+    }
+
+    core.info('Adding to the cache ...');
+    return tc.cacheDir(extPath, 'node', info.resolvedVersion, info.arch);
+  }
+
+  private async extractAndCacheTar(
+    downloadPath: string,
+    {resolvedVersion, arch}: INodeVersionInfo
+  ) {
+    const cache = process.env['RUNNER_TOOL_CACHE'];
+    const version = semver.clean(resolvedVersion);
+    const versionDir = cache && version && path.join(cache, 'node', version);
+    let staging: string | undefined;
+    if (
+      versionDir &&
+      arch &&
+      /^[a-z0-9_-]+$/i.test(arch) &&
+      !fs.existsSync(versionDir)
+    ) {
+      // Stage on the cache filesystem with the same inherited permissions.
+      // A non-semver name keeps this directory out of tool-cache lookups.
+      const parent = path.dirname(versionDir);
+      const dir = path.join(parent, `.setup-node-${crypto.randomUUID()}`);
+      try {
+        await fs.promises.mkdir(parent, {recursive: true});
+        await fs.promises.mkdir(dir);
+        staging = dir;
+      } catch (error) {
+        core.debug(
+          `Could not stage Node.js in the cache: ${(error as Error).message}`
+        );
+      }
+    }
+
+    try {
+      const dest = staging && path.join(staging, arch);
+      const extracted = await tc.extractTar(downloadPath, dest, [
         'xz',
         '--strip',
         '1'
       ]);
+      core.info('Adding to the cache ...');
+      if (
+        staging &&
+        versionDir &&
+        extracted === dest &&
+        !fs.existsSync(versionDir)
+      ) {
+        try {
+          // Publish the architecture and its marker together. POSIX rename
+          // cannot replace a non-empty version installed by another runner.
+          await fs.promises.writeFile(`${extracted}.complete`, '', {
+            flag: 'wx'
+          });
+          await fs.promises.rename(staging, versionDir);
+          staging = undefined;
+          core.debug('finished caching tool');
+          return path.join(versionDir, arch);
+        } catch (error) {
+          core.debug(
+            `Could not move Node.js into the cache: ${(error as Error).message}`
+          );
+        }
+      }
+
+      // Reuse a concurrent install before cacheDir removes any existing files.
+      if (versionDir && fs.existsSync(versionDir)) {
+        const installed = tc.find('node', resolvedVersion, arch);
+        if (installed) {
+          return installed;
+        }
+      }
+
+      return await tc.cacheDir(extracted, 'node', resolvedVersion, arch);
+    } finally {
+      if (staging) {
+        try {
+          await fs.promises.rm(staging, {recursive: true, force: true});
+        } catch (error) {
+          // A read-only directory in the archive can prevent cleanup.
+          // Preserve the installation result or the original error.
+          core.warning(
+            `Could not remove ${staging}: ${(error as Error).message}`
+          );
+        }
+      }
     }
-
-    //
-    // Install into the local tool cache - node extracts with a root folder that matches the fileName downloaded
-    //
-    core.info('Adding to the cache ...');
-    const toolPath = await tc.cacheDir(
-      extPath,
-      'node',
-      info.resolvedVersion,
-      info.arch
-    );
-
-    return toolPath;
   }
 
   protected getDistFileName(): string {

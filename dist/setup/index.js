@@ -101063,18 +101063,81 @@ class BaseDistribution {
             }
         }
         else {
-            extPath = await tool_cache_extractTar(downloadPath, undefined, [
+            return this.extractAndCacheTar(downloadPath, info);
+        }
+        core_info('Adding to the cache ...');
+        return cacheDir(extPath, 'node', info.resolvedVersion, info.arch);
+    }
+    async extractAndCacheTar(downloadPath, { resolvedVersion, arch }) {
+        const cache = process.env['RUNNER_TOOL_CACHE'];
+        const version = semver_default().clean(resolvedVersion);
+        const versionDir = cache && version && external_path_namespaceObject.join(cache, 'node', version);
+        let staging;
+        if (versionDir &&
+            arch &&
+            /^[a-z0-9_-]+$/i.test(arch) &&
+            !external_fs_default().existsSync(versionDir)) {
+            // Stage on the cache filesystem with the same inherited permissions.
+            // A non-semver name keeps this directory out of tool-cache lookups.
+            const parent = external_path_namespaceObject.dirname(versionDir);
+            const dir = external_path_namespaceObject.join(parent, `.setup-node-${crypto.randomUUID()}`);
+            try {
+                await external_fs_default().promises.mkdir(parent, { recursive: true });
+                await external_fs_default().promises.mkdir(dir);
+                staging = dir;
+            }
+            catch (error) {
+                core_debug(`Could not stage Node.js in the cache: ${error.message}`);
+            }
+        }
+        try {
+            const dest = staging && external_path_namespaceObject.join(staging, arch);
+            const extracted = await tool_cache_extractTar(downloadPath, dest, [
                 'xz',
                 '--strip',
                 '1'
             ]);
+            core_info('Adding to the cache ...');
+            if (staging &&
+                versionDir &&
+                extracted === dest &&
+                !external_fs_default().existsSync(versionDir)) {
+                try {
+                    // Publish the architecture and its marker together. POSIX rename
+                    // cannot replace a non-empty version installed by another runner.
+                    await external_fs_default().promises.writeFile(`${extracted}.complete`, '', {
+                        flag: 'wx'
+                    });
+                    await external_fs_default().promises.rename(staging, versionDir);
+                    staging = undefined;
+                    core_debug('finished caching tool');
+                    return external_path_namespaceObject.join(versionDir, arch);
+                }
+                catch (error) {
+                    core_debug(`Could not move Node.js into the cache: ${error.message}`);
+                }
+            }
+            // Reuse a concurrent install before cacheDir removes any existing files.
+            if (versionDir && external_fs_default().existsSync(versionDir)) {
+                const installed = find('node', resolvedVersion, arch);
+                if (installed) {
+                    return installed;
+                }
+            }
+            return await cacheDir(extracted, 'node', resolvedVersion, arch);
         }
-        //
-        // Install into the local tool cache - node extracts with a root folder that matches the fileName downloaded
-        //
-        core_info('Adding to the cache ...');
-        const toolPath = await cacheDir(extPath, 'node', info.resolvedVersion, info.arch);
-        return toolPath;
+        finally {
+            if (staging) {
+                try {
+                    await external_fs_default().promises.rm(staging, { recursive: true, force: true });
+                }
+                catch (error) {
+                    // A read-only directory in the archive can prevent cleanup.
+                    // Preserve the installation result or the original error.
+                    warning(`Could not remove ${staging}: ${error.message}`);
+                }
+            }
+        }
     }
     getDistFileName() {
         const osArch = this.translateArchToDistUrl(this.nodeInfo.arch);
